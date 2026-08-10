@@ -1,0 +1,1759 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sanctions Screening Console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#10141a;
+    --surface:#171c23;
+    --surface-2:#1e242c;
+    --surface-3:#242b34;
+    --border:#2a313b;
+    --border-soft:#20262f;
+    --ink:#e8eaee;
+    --ink-muted:#8b93a2;
+    --ink-dim:#57606b;
+    --amber:#d99a3c;
+    --amber-dim:#8a6a3a;
+    --green:#4f9c74;
+    --red:#c1584f;
+    --blue:#6e9bc7;
+    --mono:'IBM Plex Mono', ui-monospace, monospace;
+    --sans:'IBM Plex Sans', -apple-system, sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:radial-gradient(1100px 560px at 12% -8%, rgba(217,154,60,.06), transparent 60%), var(--bg);
+    color:var(--ink);
+    font-family:var(--sans);
+    min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+  }
+  ::selection{background:var(--amber-dim); color:#fff;}
+
+  a{color:inherit;}
+
+  /* ---------- layout shell ---------- */
+  .app{
+    display:flex;
+    flex-direction:column;
+    min-height:100vh;
+  }
+  .topbar{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:16px;
+    padding:14px 22px;
+    border-bottom:1px solid var(--border);
+    background:linear-gradient(180deg, var(--surface) 0%, var(--bg) 100%);
+    flex-wrap:wrap;
+    position:relative;
+  }
+  .topbar::after{
+    content:'';
+    position:absolute;
+    left:0; right:0; bottom:-1px;
+    height:1px;
+    background:linear-gradient(90deg, var(--amber) 0%, transparent 28%);
+    opacity:.55;
+  }
+  .brand{
+    display:flex;
+    flex-direction:row;
+    align-items:center;
+    gap:12px;
+  }
+  .brand-mark{
+    flex:none;
+    width:34px; height:34px;
+    border:1.5px solid var(--amber-dim);
+    border-radius:7px;
+    display:flex; align-items:center; justify-content:center;
+    font-family:var(--mono);
+    font-weight:700;
+    font-size:12px;
+    color:var(--amber);
+    background:rgba(217,154,60,.08);
+    letter-spacing:-.02em;
+  }
+  .brand-text{
+    display:flex;
+    flex-direction:column;
+    gap:3px;
+  }
+  .brand .eyebrow{
+    font-family:var(--mono);
+    font-size:10.5px;
+    letter-spacing:.14em;
+    color:var(--amber);
+    text-transform:uppercase;
+  }
+  .brand h1{
+    margin:0;
+    font-family:var(--mono);
+    font-weight:600;
+    font-size:17px;
+    letter-spacing:.01em;
+  }
+  .brand .sub{
+    font-size:11.5px;
+    color:var(--ink-dim);
+  }
+  .stats{
+    display:flex;
+    gap:0;
+    font-family:var(--mono);
+  }
+  .stat{
+    padding:4px 16px;
+    border-left:1px solid var(--border);
+    text-align:right;
+    min-width:78px;
+  }
+  .stat:first-child{border-left:none;}
+  .stat .n{
+    font-size:18px;
+    font-weight:600;
+    line-height:1.1;
+  }
+  .stat .l{
+    font-size:9.5px;
+    letter-spacing:.09em;
+    text-transform:uppercase;
+    color:var(--ink-dim);
+    margin-top:2px;
+  }
+  .stat.n-escalated .n{color:var(--red);}
+  .stat.n-review .n{color:var(--amber);}
+  .stat.n-cleared .n{color:var(--green);}
+  .stat.n-cost .n{color:var(--amber);}
+
+  .main{
+    flex:1;
+    display:flex;
+    min-height:0;
+  }
+
+  /* ---------- sidebar ---------- */
+  .sidebar{
+    width:308px;
+    flex:none;
+    border-right:1px solid var(--border);
+    background:var(--surface);
+    overflow-y:auto;
+    padding:10px;
+  }
+  .sidebar-label{
+    font-family:var(--mono);
+    font-size:10px;
+    letter-spacing:.12em;
+    text-transform:uppercase;
+    color:var(--ink-dim);
+    padding:10px 8px 8px;
+  }
+  .txn-row{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    padding:10px 10px;
+    border-radius:3px;
+    cursor:pointer;
+    border:1px solid transparent;
+    margin-bottom:2px;
+    transition:background .12s ease, border-color .12s ease;
+  }
+  .txn-row:hover{background:var(--surface-2);}
+  .txn-row.active{
+    background:var(--surface-3);
+    border-color:var(--border);
+    box-shadow:inset 2px 0 0 var(--amber);
+  }
+  .txn-dot{
+    width:8px;height:8px;border-radius:50%;
+    flex:none;
+    background:var(--ink-dim);
+    box-shadow:0 0 0 3px transparent;
+  }
+  .txn-dot.pending{background:var(--ink-dim);}
+  .txn-dot.running{background:var(--amber); animation:pulse 1.1s infinite ease-in-out;}
+  .txn-dot.cleared{background:var(--green);}
+  .txn-dot.review{background:var(--amber);}
+  .txn-dot.escalated{background:var(--red);}
+  @keyframes pulse{
+    0%,100%{opacity:1; box-shadow:0 0 0 0 rgba(217,154,60,.35);}
+    50%{opacity:.55; box-shadow:0 0 0 4px rgba(217,154,60,0);}
+  }
+  .txn-info{flex:1; min-width:0;}
+  .txn-id{
+    font-family:var(--mono);
+    font-size:12.5px;
+    font-weight:600;
+    display:flex;
+    justify-content:space-between;
+    gap:6px;
+  }
+  .txn-amt{color:var(--ink-muted); font-weight:400;}
+  .txn-parties{
+    font-size:11px;
+    color:var(--ink-dim);
+    margin-top:2px;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+  .txn-status-chip{
+    font-family:var(--mono);
+    font-size:9px;
+    letter-spacing:.06em;
+    text-transform:uppercase;
+    margin-top:4px;
+    color:var(--ink-dim);
+  }
+
+  /* ---------- content ---------- */
+  .content{
+    flex:1;
+    overflow-y:auto;
+    padding:22px 28px 60px;
+  }
+  .panel-head{
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    gap:14px;
+    flex-wrap:wrap;
+    margin-bottom:14px;
+  }
+  .panel-head h2{
+    font-family:var(--mono);
+    font-size:16px;
+    margin:0;
+    font-weight:600;
+  }
+  .panel-head .meta{
+    font-family:var(--mono);
+    font-size:11.5px;
+    color:var(--ink-muted);
+  }
+
+  .card{
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:6px;
+    padding:16px 18px;
+    margin-bottom:18px;
+    box-shadow:0 1px 2px rgba(0,0,0,.25), 0 10px 28px -18px rgba(0,0,0,.55);
+    position:relative;
+  }
+  .card-title{
+    font-family:var(--mono);
+    font-size:10.5px;
+    letter-spacing:.1em;
+    text-transform:uppercase;
+    color:var(--ink-dim);
+    margin-bottom:10px;
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .card-title::after{
+    content:'';
+    flex:1;
+    height:1px;
+    background:var(--border-soft);
+  }
+
+  .raw-msg{
+    font-family:var(--mono);
+    font-size:12.5px;
+    line-height:1.65;
+    white-space:pre-wrap;
+    color:#c7cdd6;
+    background:var(--bg);
+    border:1px solid var(--border-soft);
+    border-radius:3px;
+    padding:14px 16px;
+    overflow-x:auto;
+  }
+  .raw-msg .tag{color:var(--blue);}
+  .raw-msg .val{color:var(--ink);}
+
+  .run-row{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    margin:16px 0 4px;
+  }
+  .btn{
+    font-family:var(--mono);
+    font-size:12px;
+    letter-spacing:.03em;
+    background:var(--amber);
+    color:#1a1305;
+    border:none;
+    padding:10px 18px;
+    border-radius:4px;
+    cursor:pointer;
+    font-weight:600;
+    box-shadow:0 2px 10px -3px rgba(217,154,60,.45);
+    transition:filter .12s ease, transform .1s ease, box-shadow .12s ease;
+  }
+  .btn:hover{filter:brightness(1.08); transform:translateY(-1px); box-shadow:0 4px 14px -3px rgba(217,154,60,.55);}
+  .btn:active{transform:translateY(1px); box-shadow:0 1px 4px -2px rgba(217,154,60,.4);}
+  .btn:disabled{
+    background:var(--surface-3);
+    color:var(--ink-dim);
+    cursor:not-allowed;
+  }
+  .btn.ghost{
+    background:transparent;
+    border:1px solid var(--border);
+    color:var(--ink-muted);
+  }
+  .btn.ghost:hover{border-color:var(--ink-dim); color:var(--ink);}
+  .run-note{
+    font-size:11.5px;
+    color:var(--ink-dim);
+    font-family:var(--mono);
+  }
+
+  /* ---------- trace log ---------- */
+  .trace{
+    display:flex;
+    flex-direction:column;
+  }
+  .trace-empty{
+    font-family:var(--mono);
+    font-size:12px;
+    color:var(--ink-dim);
+    padding:24px 4px;
+    text-align:center;
+    border:1px dashed var(--border);
+    border-radius:4px;
+  }
+  .step{
+    display:flex;
+    gap:14px;
+    padding:2px 0 20px;
+    position:relative;
+    opacity:0;
+    animation:fadeIn .35s ease forwards;
+  }
+  @keyframes fadeIn{
+    from{opacity:0; transform:translateY(4px);}
+    to{opacity:1; transform:translateY(0);}
+  }
+  .step::before{
+    content:'';
+    position:absolute;
+    left:15px;
+    top:30px;
+    bottom:0;
+    width:1px;
+    background:var(--border);
+  }
+  .step:last-child::before{display:none;}
+  .step-num{
+    flex:none;
+    width:31px;height:31px;
+    border-radius:50%;
+    border:1px solid var(--border);
+    background:var(--surface-2);
+    display:flex;align-items:center;justify-content:center;
+    font-family:var(--mono);
+    font-size:11.5px;
+    font-weight:600;
+    color:var(--ink-muted);
+    z-index:1;
+  }
+  .step.done .step-num{border-color:var(--amber-dim); color:var(--amber);}
+  .step.tool .step-num{border-color:#3f5b74; color:var(--blue); background:rgba(110,155,199,.08);}
+  .step-body{flex:1; min-width:0; padding-top:3px;}
+  .step-head{
+    display:flex;
+    align-items:baseline;
+    gap:10px;
+    flex-wrap:wrap;
+    margin-bottom:6px;
+  }
+  .step-name{
+    font-family:var(--mono);
+    font-size:12.5px;
+    font-weight:600;
+    letter-spacing:.02em;
+  }
+  .step-type-badge{
+    font-family:var(--mono);
+    font-size:8.5px;
+    letter-spacing:.09em;
+    text-transform:uppercase;
+    padding:2px 7px;
+    border-radius:9px;
+    font-weight:600;
+  }
+  .step-type-badge.agent{background:rgba(217,154,60,.12); color:var(--amber); border:1px solid rgba(217,154,60,.3);}
+  .step-type-badge.tool{background:rgba(110,155,199,.12); color:var(--blue); border:1px solid rgba(110,155,199,.3);}
+  .step-time{
+    font-family:var(--mono);
+    font-size:10.5px;
+    color:var(--ink-dim);
+    margin-left:auto;
+  }
+  .step-desc{
+    font-size:12.5px;
+    color:var(--ink-muted);
+    margin-bottom:8px;
+  }
+
+  /* pipeline stepper */
+  .stepper{
+    display:flex;
+    align-items:flex-start;
+    margin-bottom:22px;
+    padding-bottom:20px;
+    border-bottom:1px solid var(--border-soft);
+    overflow-x:auto;
+  }
+  .stepper-item{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    flex:1;
+    min-width:74px;
+    position:relative;
+  }
+  .stepper-line{
+    position:absolute;
+    top:15px;
+    left:50%;
+    width:100%;
+    height:2px;
+    background:var(--border);
+    z-index:0;
+  }
+  .stepper-item:last-child .stepper-line{display:none;}
+  .stepper-item.done .stepper-line, .stepper-item.skipped .stepper-line{background:var(--amber-dim);}
+  .stepper-dot{
+    width:30px;height:30px;
+    border-radius:50%;
+    border:1.5px solid var(--border);
+    background:var(--surface-2);
+    display:flex;align-items:center;justify-content:center;
+    font-family:var(--mono);
+    font-size:12px;
+    color:var(--ink-dim);
+    z-index:1;
+    transition:all .2s ease;
+  }
+  .stepper-item.active .stepper-dot{border-color:var(--amber); color:var(--amber); animation:pulse 1.1s infinite ease-in-out;}
+  .stepper-item.done .stepper-dot{border-color:var(--amber-dim); background:rgba(217,154,60,.14); color:var(--amber);}
+  .stepper-item.done.tool .stepper-dot{border-color:#3f5b74; background:rgba(110,155,199,.14); color:var(--blue);}
+  .stepper-item.skipped .stepper-dot{border-color:var(--border); color:var(--ink-dim); opacity:.4;}
+  .stepper-label{
+    font-family:var(--mono);
+    font-size:9px;
+    letter-spacing:.03em;
+    text-transform:uppercase;
+    color:var(--ink-dim);
+    margin-top:7px;
+    text-align:center;
+    line-height:1.35;
+  }
+  .stepper-item.active .stepper-label, .stepper-item.done .stepper-label{color:var(--ink-muted);}
+
+  /* CRM profile grid */
+  .crm-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit, minmax(130px, 1fr));
+    gap:10px 18px;
+    background:var(--surface-2);
+    border:1px solid var(--border);
+    border-radius:3px;
+    padding:12px 14px;
+  }
+  .crm-field .crm-key{
+    font-family:var(--mono);
+    font-size:9px;
+    letter-spacing:.07em;
+    text-transform:uppercase;
+    color:var(--ink-dim);
+    margin-bottom:3px;
+  }
+  .crm-field .crm-val{
+    font-size:12.5px;
+    color:var(--ink);
+    font-weight:500;
+  }
+  .crm-source{
+    font-family:var(--mono);
+    font-size:10px;
+    color:var(--ink-dim);
+    margin-top:9px;
+  }
+
+  /* beneficial ownership tree */
+  .owner-subject{
+    font-family:var(--mono);
+    font-size:11.5px;
+    color:var(--ink-muted);
+    margin-bottom:9px;
+  }
+  .owner-subject b{color:var(--ink);}
+  .owner-row{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    padding:8px 10px;
+    border:1px solid var(--border);
+    border-radius:3px;
+    background:var(--surface-2);
+    margin-bottom:6px;
+  }
+  .owner-row.flagged{border-color:rgba(193,88,79,.4); background:rgba(193,88,79,.07);}
+  .owner-bar-wrap{flex:none; width:52px; text-align:right;}
+  .owner-pct{
+    font-family:var(--mono);
+    font-weight:600;
+    font-size:13px;
+    color:var(--ink);
+  }
+  .owner-row.flagged .owner-pct{color:var(--red);}
+  .owner-info{flex:1; min-width:0;}
+  .owner-name{font-size:12.5px; color:var(--ink); font-weight:500;}
+  .owner-name .wl-tag{
+    font-family:var(--mono);
+    font-size:9px;
+    color:var(--red);
+    background:rgba(193,88,79,.14);
+    border:1px solid rgba(193,88,79,.35);
+    padding:1px 6px;
+    border-radius:7px;
+    margin-left:7px;
+  }
+  .owner-note{
+    font-size:12px;
+    color:var(--ink-muted);
+    margin-top:8px;
+    padding-top:8px;
+    border-top:1px solid var(--border-soft);
+  }
+  .ownership-alert-banner{
+    margin-top:10px;
+    padding:9px 12px;
+    border-radius:3px;
+    background:rgba(193,88,79,.1);
+    border:1px solid rgba(193,88,79,.3);
+    color:var(--red);
+    font-size:12px;
+    font-family:var(--mono);
+  }
+
+  /* negative news */
+  .news-sources{
+    font-family:var(--mono);
+    font-size:10px;
+    color:var(--ink-dim);
+    margin-bottom:10px;
+  }
+  .news-hit{
+    padding:9px 11px;
+    border:1px solid var(--border);
+    border-left:2px solid var(--amber-dim);
+    border-radius:0 3px 3px 0;
+    background:var(--surface-2);
+    margin-bottom:7px;
+  }
+  .news-hit-meta{
+    font-family:var(--mono);
+    font-size:10px;
+    color:var(--ink-dim);
+    margin-bottom:4px;
+  }
+  .news-hit-summary{font-size:12.5px; color:var(--ink-muted); line-height:1.5;}
+
+  /* investigation checklist */
+  .check-list{
+    display:flex;
+    flex-direction:column;
+    gap:9px;
+  }
+  .check-item{
+    display:flex;
+    gap:10px;
+    align-items:flex-start;
+  }
+  .check-icon{
+    flex:none;
+    width:16px; height:16px;
+    border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    font-size:10px;
+    margin-top:1px;
+  }
+  .check-icon.flag{background:rgba(193,88,79,.16); color:var(--red);}
+  .check-icon.clear{background:rgba(79,156,116,.16); color:var(--green);}
+  .check-text{font-size:12.5px; color:var(--ink-muted); line-height:1.5;}
+  .check-text b{color:var(--ink); font-weight:600;}
+
+  .chips{display:flex; flex-wrap:wrap; gap:6px; margin-bottom:4px;}
+  .chip{
+    font-family:var(--mono);
+    font-size:11px;
+    padding:4px 9px;
+    border-radius:3px;
+    background:var(--surface-2);
+    border:1px solid var(--border);
+    color:var(--ink);
+  }
+  .chip .role{color:var(--ink-dim); margin-right:5px; text-transform:uppercase; font-size:9.5px; letter-spacing:.05em;}
+
+  .candidate{
+    background:var(--surface-2);
+    border:1px solid var(--border);
+    border-radius:3px;
+    padding:10px 12px;
+    margin-bottom:8px;
+  }
+  .candidate:last-child{margin-bottom:0;}
+  .cand-top{
+    display:flex;
+    justify-content:space-between;
+    gap:10px;
+    align-items:baseline;
+    font-family:var(--mono);
+    font-size:11.5px;
+    margin-bottom:6px;
+  }
+  .cand-names{color:var(--ink-muted);}
+  .cand-names b{color:var(--ink); font-weight:600;}
+  .cand-arrow{color:var(--ink-dim); margin:0 6px;}
+  .score-track{
+    height:5px;
+    background:var(--surface-3);
+    border-radius:3px;
+    overflow:hidden;
+  }
+  .score-fill{
+    height:100%;
+    border-radius:3px;
+    width:0%;
+    transition:width .5s ease;
+  }
+  .score-fill.tier-high{background:var(--red);}
+  .score-fill.tier-medium{background:var(--amber);}
+  .score-fill.tier-low{background:var(--ink-dim);}
+  .score-fill.tier-phonetic{background:var(--blue);}
+  .cand-detail{
+    font-size:10.5px;
+    color:var(--ink-dim);
+    font-family:var(--mono);
+    margin-top:6px;
+  }
+
+  .verdict-badge{
+    display:inline-flex;
+    align-items:center;
+    gap:7px;
+    font-family:var(--mono);
+    font-size:11px;
+    font-weight:600;
+    letter-spacing:.04em;
+    padding:5px 11px;
+    border-radius:3px;
+    text-transform:uppercase;
+  }
+  .verdict-badge.high{background:rgba(193,88,79,.14); color:var(--red); border:1px solid rgba(193,88,79,.35);}
+  .verdict-badge.medium{background:rgba(217,154,60,.14); color:var(--amber); border:1px solid rgba(217,154,60,.35);}
+  .verdict-badge.low{background:rgba(79,156,116,.14); color:var(--green); border:1px solid rgba(79,156,116,.35);}
+  .verdict-badge.phonetic{background:rgba(110,155,199,.14); color:var(--blue); border:1px solid rgba(110,155,199,.35);}
+  .verdict-badge.ownership{background:rgba(193,88,79,.14); color:var(--red); border:1px solid rgba(193,88,79,.35);}
+
+  /* jurisdiction / phonetic pills */
+  .list-pills{display:flex; flex-wrap:wrap; gap:4px; margin-top:6px;}
+  .list-pill{
+    font-family:var(--mono);
+    font-size:9px;
+    letter-spacing:.03em;
+    padding:2px 7px;
+    border-radius:8px;
+    background:var(--surface-3);
+    border:1px solid var(--border);
+    color:var(--ink-dim);
+  }
+  .phonetic-pill{
+    font-family:var(--mono);
+    font-size:9.5px;
+    letter-spacing:.03em;
+    padding:3px 8px;
+    border-radius:8px;
+    background:rgba(110,155,199,.12);
+    border:1px solid rgba(110,155,199,.32);
+    color:var(--blue);
+    display:inline-flex;
+    align-items:center;
+    gap:5px;
+    margin-top:6px;
+  }
+
+  /* human-in-the-loop recommendation */
+  .recommend-panel{
+    margin-top:12px;
+    padding-top:14px;
+    border-top:1px dashed var(--border);
+    opacity:0;
+    animation:fadeIn .35s ease forwards;
+    animation-delay:.15s;
+  }
+  .recommend-label{
+    font-family:var(--mono);
+    font-size:10px;
+    letter-spacing:.1em;
+    text-transform:uppercase;
+    color:var(--ink-dim);
+    margin-bottom:9px;
+  }
+  .recommend-action{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    flex-wrap:wrap;
+    margin-bottom:13px;
+  }
+  .recommend-buttons{
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
+  }
+  .recommend-confirmed{
+    font-family:var(--mono);
+    font-size:12px;
+    color:var(--ink-muted);
+    display:flex;
+    align-items:center;
+    gap:9px;
+  }
+  .recommend-confirmed .tick{
+    font-size:14px;
+    line-height:1;
+  }
+  .recommend-confirmed .tick.escalate{color:var(--red);}
+  .recommend-confirmed .tick.close{color:var(--green);}
+
+  .cost-line{
+    font-family:var(--mono);
+    font-size:12.5px;
+    color:var(--ink-muted);
+    display:flex;
+    align-items:center;
+    gap:8px;
+    flex-wrap:wrap;
+  }
+  .cost-line b{color:var(--amber); font-size:14px; font-weight:600;}
+  .cost-line .sep{color:var(--ink-dim);}
+
+  .cursor-blink{
+    display:inline-block;
+    width:6px; height:11px;
+    background:var(--amber);
+    margin-left:2px;
+    animation:blink 1s step-end infinite;
+    vertical-align:middle;
+  }
+  @keyframes blink{50%{opacity:0;}}
+
+  /* scrollbars */
+  ::-webkit-scrollbar{width:9px; height:9px;}
+  ::-webkit-scrollbar-track{background:transparent;}
+  ::-webkit-scrollbar-thumb{background:var(--border); border-radius:5px;}
+  ::-webkit-scrollbar-thumb:hover{background:var(--ink-dim);}
+
+  @media (max-width: 820px){
+    .main{flex-direction:column;}
+    .sidebar{width:100%; max-height:260px; border-right:none; border-bottom:1px solid var(--border);}
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-mark">SC</div>
+      <div class="brand-text">
+        <div class="eyebrow">Financial Crime Compliance · Screening Operations</div>
+        <h1>Sanctions Screening Console</h1>
+        <div class="sub">Multi-agent transaction screening against the consolidated sanctions &amp; PEP watchlist</div>
+      </div>
+    </div>
+    <div class="stats" id="statsBar"></div>
+  </div>
+
+  <div class="main">
+    <div class="sidebar">
+      <div class="sidebar-label" id="sidebarLabel">Transactions</div>
+      <div id="txnList"></div>
+    </div>
+    <div class="content" id="content"></div>
+  </div>
+
+</div>
+
+<script>
+/* =========================================================
+   NAME-MATCHING ENGINE — multi-factor similarity model
+   ========================================================= */
+function levenshtein(a, b) {
+  a = a.toUpperCase(); b = b.toUpperCase();
+  const m = a.length, n = b.length;
+  const dp = Array.from({length: m + 1}, () => new Array(n + 1).fill(0));
+  for (let i = 0; i <= m; i++) dp[i][0] = i;
+  for (let j = 0; j <= n; j++) dp[0][j] = j;
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      const cost = a[i-1] === b[j-1] ? 0 : 1;
+      dp[i][j] = Math.min(dp[i-1][j] + 1, dp[i][j-1] + 1, dp[i-1][j-1] + cost);
+    }
+  }
+  return dp[m][n];
+}
+function levenshteinSim(a, b) {
+  const dist = levenshtein(a, b);
+  const maxLen = Math.max(a.length, b.length);
+  return maxLen === 0 ? 1 : 1 - (dist / maxLen);
+}
+function jaro(a, b) {
+  a = a.toUpperCase(); b = b.toUpperCase();
+  if (a === b) return 1;
+  const aLen = a.length, bLen = b.length;
+  if (aLen === 0 || bLen === 0) return 0;
+  const matchDist = Math.floor(Math.max(aLen, bLen) / 2) - 1;
+  const aMatches = new Array(aLen).fill(false);
+  const bMatches = new Array(bLen).fill(false);
+  let matches = 0;
+  for (let i = 0; i < aLen; i++) {
+    const start = Math.max(0, i - matchDist);
+    const end = Math.min(i + matchDist + 1, bLen);
+    for (let j = start; j < end; j++) {
+      if (bMatches[j]) continue;
+      if (a[i] !== b[j]) continue;
+      aMatches[i] = true; bMatches[j] = true; matches++; break;
+    }
+  }
+  if (matches === 0) return 0;
+  let t = 0, k = 0;
+  for (let i = 0; i < aLen; i++) {
+    if (!aMatches[i]) continue;
+    while (!bMatches[k]) k++;
+    if (a[i] !== b[k]) t++;
+    k++;
+  }
+  t /= 2;
+  return (matches / aLen + matches / bLen + (matches - t) / matches) / 3;
+}
+function jaroWinkler(a, b, p = 0.1) {
+  const j = jaro(a, b);
+  a = a.toUpperCase(); b = b.toUpperCase();
+  let l = 0;
+  for (let i = 0; i < Math.min(4, a.length, b.length); i++) {
+    if (a[i] === b[i]) l++; else break;
+  }
+  return j + l * p * (1 - j);
+}
+function combinedScore(a, b) {
+  const lev = levenshteinSim(a, b);
+  const jw = jaroWinkler(a, b);
+  return Math.round((lev * 0.4 + jw * 0.6) * 1000) / 10;
+}
+function tierOf(score) {
+  if (score >= 85) return 'high';
+  if (score >= 65) return 'medium';
+  return 'low';
+}
+
+/* =========================================================
+   PHONETIC MATCHING — Soundex, applied to the surname for
+   individuals (or the full name for entities) as a secondary
+   signal alongside the text-similarity score. Catches
+   transliteration variants that spelling-based matching can
+   score too low to surface on its own.
+   ========================================================= */
+function soundex(s){
+  s = (s || '').toUpperCase().replace(/[^A-Z]/g, '');
+  if (!s) return '----';
+  const codes = { B:1,F:1,P:1,V:1, C:2,G:2,J:2,K:2,Q:2,S:2,X:2,Z:2, D:3,T:3, L:4, M:5,N:5, R:6 };
+  let result = s[0];
+  let lastCode = codes[s[0]] || 0;
+  for (let i = 1; i < s.length && result.length < 4; i++){
+    const c = codes[s[i]];
+    if (c) { if (c !== lastCode) result += c; lastCode = c; }
+    else if (s[i] !== 'H' && s[i] !== 'W') { lastCode = 0; }
+  }
+  return (result + '000').slice(0, 4);
+}
+function phoneticVariants(name){
+  const clean = (name || '').replace(/[.,]/g, '');
+  const tokens = clean.split(/\s+/).filter(Boolean);
+  const surname = tokens.length ? tokens[tokens.length - 1] : clean;
+  return { full: soundex(clean.replace(/\s+/g, '')), surname: soundex(surname), multiToken: tokens.length >= 2 };
+}
+function primaryPhoneticKey(name){
+  const v = phoneticVariants(name);
+  return v.multiToken ? v.surname : v.full;
+}
+function phoneticMatch(nameA, nameB){
+  const a = phoneticVariants(nameA), b = phoneticVariants(nameB);
+  return a.full === b.full || a.surname === b.surname;
+}
+/** Final tier for a candidate match: promotes an otherwise-discounted
+ *  low text-similarity score to a distinct "phonetic" tier when the
+ *  surname/name still resolves to the same phonetic code. */
+function finalTierFor(candidate){
+  if (!candidate) return 'low';
+  const numeric = tierOf(candidate.score);
+  if (numeric === 'low' && candidate.phonetic && candidate.score >= 40) return 'phonetic';
+  return numeric;
+}
+
+/* =========================================================
+   BENEFICIAL OWNERSHIP LOOK-THROUGH
+   Implements a simplified version of the OFAC "50% Rule": an
+   entity is treated as blocked-by-extension if one or more
+   listed parties, in aggregate, hold 50% or more of it — even
+   when the entity's own name never appears on any list.
+   ========================================================= */
+function ownershipSubjectFor(t){
+  if (!t.ownership || !t.ownership.subject) return null;
+  const key = t.ownership.subject; // 'originator' | 'beneficiary' | 'intermediary'
+  const partyObj = key === 'intermediary' ? t.intermediary : t[key];
+  if (!partyObj) return null;
+  const roleLabel = key === 'originator' ? 'Originator' : (key === 'beneficiary' ? 'Beneficiary' : 'Intermediary Bank');
+  return { role: roleLabel, name: partyObj.name };
+}
+function sanctionedOwners(ownership){
+  if (!ownership) return [];
+  return ownership.owners.filter(o => o.watchlistId && WATCHLIST.some(w => w.id === o.watchlistId));
+}
+function aggregateSanctionedPct(ownership){
+  return sanctionedOwners(ownership).reduce((s,o) => s + o.pct, 0);
+}
+function hasSanctionedOwnership(ownership){
+  return aggregateSanctionedPct(ownership) >= 50;
+}
+/** Combines the name/phonetic tier with the ownership look-through
+ *  result. Beneficial ownership exposure takes priority — it's a
+ *  distinct, regulation-driven detection path, not a fuzzier version
+ *  of name matching, so it isn't ranked against the name-based tiers. */
+function combinedTierFor(nameCandidate, ownership){
+  if (hasSanctionedOwnership(ownership)) return 'ownership';
+  return finalTierFor(nameCandidate);
+}
+
+/* =========================================================
+   TOKEN / COST MODEL
+   Model: Claude Sonnet 5 · $3.00 / MTok input · $15.00 / MTok output
+   Steps 5 (Risk Scoring) is a deterministic tool call, not an LLM
+   call, so it carries no token cost.
+   ========================================================= */
+const MODEL_NAME = 'Claude Sonnet 5';
+const PRICE_IN_PER_MTOK = 3.00;
+const PRICE_OUT_PER_MTOK = 15.00;
+
+const STEP_TOKEN_BASE = {
+  1: { in: 780,  out: 165 },  // Extraction Agent
+  2: { in: 520,  out: 110 },  // CRM Lookup Agent
+  3: { in: 1450, out: 240 },  // Watchlist Match Agent
+  4: { in: 900,  out: 190 },  // Beneficial Ownership Agent
+  // 5: Risk Scoring — deterministic tool call, no LLM tokens
+  6: { in: 420,  out: 95  },  // Alert Agent
+  7: { in: 1100, out: 220 },  // Negative News Agent
+  8: { in: 1900, out: 340 },  // Investigation Agent
+};
+
+function hashStr(s){
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  return h;
+}
+function stepTokens(id, stepNum){
+  const base = STEP_TOKEN_BASE[stepNum];
+  if (!base) return { in: 0, out: 0 };
+  const h = hashStr(id + ':' + stepNum);
+  const variance = 0.85 + (h % 1000) / 1000 * 0.3; // 0.85x – 1.15x
+  return { in: Math.round(base.in * variance), out: Math.round(base.out * variance) };
+}
+function costFor(tokensIn, tokensOut){
+  return (tokensIn * PRICE_IN_PER_MTOK + tokensOut * PRICE_OUT_PER_MTOK) / 1e6;
+}
+function fmtUsd(n){
+  return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 4, maximumFractionDigits: 4 });
+}
+
+/* =========================================================
+   WATCHLIST INDEX
+   ========================================================= */
+const WATCHLIST = [
+  { id:'WL-001', name:'Dmitri A. Volkov', aliases:['Dmitriy Volkov','D. A. Volkov'], type:'Individual', country:'Russia', dob:'1978-03-14', lists:['OFAC SDN','UN Consolidated','UK OFSI'] },
+  { id:'WL-002', name:'Kozlov Maritime Holdings', aliases:['Kozlov Maritime Holding Ltd','Kozlov Shipping Group'], type:'Entity', country:'Cyprus', lists:['OFAC SDN','EU Consolidated','UK OFSI'] },
+  { id:'WL-003', name:'Bashir Al-Turabi', aliases:['Bashir Al-Turaby'], type:'Individual', country:'Sudan', dob:'1965-11-02', lists:['OFAC SDN','UN Consolidated'] },
+  { id:'WL-004', name:'Elena Marchetti-Rossi', aliases:[], type:'Individual', country:'Italy', dob:'1955-06-30', lists:['EU Consolidated'] },
+  { id:'WL-005', name:'Silk Route Trading Co.', aliases:['Silk Route Trade Co','Silkroute Trading'], type:'Entity', country:'UAE', lists:['UN Consolidated'] },
+  { id:'WL-006', name:'Hassan Al-Bakri', aliases:[], type:'Individual', country:'Yemen', dob:'1970-01-19', lists:['OFAC SDN'] },
+  { id:'WL-007', name:'Yevgenia Petrov', aliases:[], type:'Individual', country:'Russia', dob:'1982-08-05', lists:['OFAC SDN','UK OFSI'] },
+  { id:'WL-008', name:'Nasrin Qureshi', aliases:[], type:'Individual', country:'Pakistan', dob:'1974-04-22', lists:['UN Consolidated'] },
+  { id:'WL-009', name:'Anatoly Grishin', aliases:['Anatoliy Grišin'], type:'Individual', country:'Russia', dob:'1969-12-11', lists:['OFAC SDN','EU Consolidated','UK OFSI'] },
+  { id:'WL-010', name:'Pacific Crescent Shipping Ltd', aliases:[], type:'Entity', country:'Panama', lists:['UN Consolidated','UK OFSI'] },
+  { id:'WL-011', name:'Northgate Commodities FZE', aliases:['Northgate Commodity FZ LLC'], type:'Entity', country:'UAE', lists:['EU Consolidated'] },
+  { id:'WL-012', name:'Farrukh Tashkentov', aliases:[], type:'Individual', country:'Uzbekistan', dob:'1980-02-17', lists:['OFAC SDN'] },
+  { id:'WL-013', name:'Katarina Novak-Petrovic', aliases:[], type:'Individual', country:'Serbia', dob:'1977-09-09', lists:['EU Consolidated'] },
+  { id:'WL-014', name:'Ivan Marchenko', aliases:[], type:'Individual', country:'Ukraine', dob:'1963-05-28', lists:['OFAC SDN','UN Consolidated'] },
+  { id:'WL-015', name:'Meridian Metals Trading', aliases:[], type:'Entity', country:'Hong Kong', lists:['UK OFSI'] },
+  { id:'WL-016', name:'Lubna Al-Zahrani', aliases:[], type:'Individual', country:'Saudi Arabia', dob:'1985-07-03', lists:['UN Consolidated'] },
+  { id:'WL-017', name:'Omar Al-Sayed Hassan', aliases:[], type:'Individual', country:'Libya', dob:'1958-10-24', lists:['OFAC SDN','UN Consolidated'] },
+  { id:'WL-018', name:'Rahman Al-Fasi', aliases:[], type:'Individual', country:'Syria', dob:'1972-01-30', lists:['OFAC SDN'] },
+];
+
+/* =========================================================
+   TRANSACTIONS
+   ========================================================= */
+const TRANSACTIONS = [
+  {
+    id:'T-001', ref:'TXN0001458822', date:'2026-08-04', amount:'184,500.00', currency:'USD',
+    corridor:'RU → GB',
+    originator:{name:'DMITRIY VOLKOV', address:'14 NABEREZHNAYA STR, MOSCOW', country:'RU'},
+    beneficiary:{name:'GLOBAL METALS TRADING LTD', address:'88 CANARY WHARF, LONDON', country:'GB'},
+    intermediary:null,
+    purpose:'PAYMENT FOR INDUSTRIAL EQUIPMENT PER INVOICE 4471',
+    crm:{ since:'2019', kycRating:'Medium', residency:'Moscow, Russia', accountType:'Private Banking', priorAlerts:2, pepStatus:'No', dob:'1978-03-11' },
+    ownership:{ subject:'beneficiary', entityName:'Global Metals Trading Ltd', owners:[
+      { name:'Richard Ashworth', pct:55, watchlistId:null },
+      { name:'Global Metals Holdings (UK) Ltd', pct:45, watchlistId:null },
+    ], note:'No listed party holds an equity stake in the beneficiary entity — ownership is unrelated to the originator-side match.' },
+    negativeNews:{ hits:[
+      { source:'Global Newswire Archive', date:'2025-11', summary:'Reporting linked the individual to an ongoing sanctions-evasion inquiry involving metals exports.' },
+    ]},
+    investigation:{
+      checks:[
+        { label:'Identity Corroboration', finding:'CRM date of birth (1978-03-11) is 3 days from the watchlist record (1978-03-14) — within normal data-entry variance.', flag:true },
+        { label:'Geographic Corroboration', finding:'Declared residency (Russia) matches the watchlist entry exactly.', flag:true },
+        { label:'Transaction Pattern Analysis', finding:'Corridor RU → GB combined with a high-value single payment matches a known high-risk typology for this account tier.', flag:true },
+        { label:'Prior Alert History', finding:'2 prior alerts on this customer in the last 6 months — both were escalated.', flag:true },
+        { label:'Correspondent Bank Review', finding:'Correspondent institution on this payment carries no additional risk flags.', flag:false },
+      ],
+      verdict:'escalate'
+    }
+  },
+  {
+    id:'T-002', ref:'TXN0001458901', date:'2026-08-04', amount:'612,000.00', currency:'EUR',
+    corridor:'CY → AE',
+    originator:{name:'KOZLOV MARITIME HOLDING LTD', address:'22 ARCH. MAKARIOU AVE, LIMASSOL', country:'CY'},
+    beneficiary:{name:'NORTHSTAR PORT SERVICES FZE', address:'JEBEL ALI FREE ZONE, DUBAI', country:'AE'},
+    intermediary:{name:'MEDITERRANEAN CLEARING BANK', country:'CY'},
+    purpose:'CHARTER SETTLEMENT — VESSEL MV KASPIY STAR',
+    crm:{ since:'2021', kycRating:'Medium', residency:'Limassol, Cyprus', accountType:'Corporate', priorAlerts:1, pepStatus:'N/A' },
+    ownership:{ subject:'originator', entityName:'Kozlov Maritime Holding Ltd', owners:[
+      { name:'Dmitri Kozlov', pct:70, watchlistId:null },
+      { name:'Anadyr Logistics Trust', pct:30, watchlistId:null },
+    ], note:'Registered director "Dmitri Kozlov" shares a surname with the entity already matched directly against the watchlist — the entity itself is the listed party, so no further look-through was required.' },
+    negativeNews:{ hits:[
+      { source:'Maritime Risk Bulletin', date:'2026-02', summary:'The vessel MV Kaspiy Star was named in reporting on sanctions-evasion shipping routes.' },
+    ]},
+    investigation:{
+      checks:[
+        { label:'Entity Registration Check', finding:'Registered jurisdiction (Cyprus) matches the watchlist entity record exactly.', flag:true },
+        { label:'Correspondent Bank Review', finding:'Correspondent institution on this payment appears on two prior escalated alerts in the case history.', flag:true },
+        { label:'Transaction Pattern Analysis', finding:'First high-value settlement with this beneficiary; no prior payment history to benchmark against.', flag:true },
+        { label:'Prior Alert History', finding:'1 prior alert on this customer, previously escalated and confirmed.', flag:true },
+      ],
+      verdict:'escalate'
+    }
+  },
+  {
+    id:'T-003', ref:'TXN0001459055', date:'2026-08-05', amount:'97,250.00', currency:'USD',
+    corridor:'SD → AE',
+    originator:{name:'BASHIR AL-TURABY', address:'SHARIA AL NIL, KHARTOUM', country:'SD'},
+    beneficiary:{name:'AMBER STAR GENERAL TRADING', address:'DEIRA, DUBAI', country:'AE'},
+    intermediary:null,
+    purpose:'ADVANCE PAYMENT — CONSUMER GOODS SHIPMENT',
+    crm:{ since:'Jul 2026 (14 days)', kycRating:'High', residency:'Khartoum, Sudan', accountType:'Retail', priorAlerts:0, pepStatus:'No', dob:'1965-11-02' },
+    ownership:{ subject:'beneficiary', entityName:'Amber Star General Trading', owners:[
+      { name:'Rashida Al-Amin', pct:100, watchlistId:null },
+    ], note:'Beneficiary entity is wholly owned by an individual with no watchlist association — ownership check does not add exposure beyond the originator-side match.' },
+    negativeNews:{ hits:[] },
+    investigation:{
+      checks:[
+        { label:'Identity Corroboration', finding:'Date of birth on file (1965-11-02) is an exact match to the watchlist record.', flag:true },
+        { label:'Geographic Corroboration', finding:'Declared nationality (Sudan) is an exact match to the watchlist record.', flag:true },
+        { label:'Account Tenure Check', finding:'Account was opened 14 days ago — limited history to benchmark typical behavior against.', flag:true },
+        { label:'Transaction Pattern Analysis', finding:'First outbound payment on the account; value is high relative to the declared income band at onboarding.', flag:true },
+        { label:'Prior Alert History', finding:'No prior alerts — consistent with a newly onboarded account.', flag:false },
+      ],
+      verdict:'escalate'
+    }
+  },
+  {
+    id:'T-004', ref:'TXN0001459110', date:'2026-08-05', amount:'41,800.00', currency:'AUD',
+    corridor:'AU → IT',
+    originator:{name:'ROSSI FAMILY VINEYARDS PTY LTD', address:'MCLAREN VALE, SA', country:'AU'},
+    beneficiary:{name:'E. MARCHETTI ROSSI', address:'VIA GARIBALDI 12, SIENA', country:'IT'},
+    intermediary:null,
+    purpose:'INHERITANCE DISTRIBUTION — ESTATE SETTLEMENT',
+    crm:{ since:'2011', kycRating:'Low', residency:'McLaren Vale, Australia', accountType:'Corporate', priorAlerts:0, pepStatus:'N/A' },
+    ownership:{ subject:'originator', entityName:'Rossi Family Vineyards Pty Ltd', owners:[
+      { name:'Marco Rossi', pct:60, watchlistId:null },
+      { name:'Giulia Rossi', pct:40, watchlistId:null },
+    ], note:'Originator ownership is family-held with no watchlist association; consistent with the documented family relationship to the beneficiary.' },
+    negativeNews:{ hits:[] },
+    investigation:{
+      checks:[
+        { label:'Counterparty Verification', finding:'Beneficiary bank confirmed an account-holder date of birth of 1990-09-02 — 35 years from the watchlist record (1955-06-30).', flag:false },
+        { label:'Relationship Verification', finding:'Sender-beneficiary relationship is documented as a family estate distribution, supported by probate reference.', flag:false },
+        { label:'Transaction Pattern Analysis', finding:'One-off payment consistent with the stated estate-settlement purpose; no structuring indicators.', flag:false },
+        { label:'Prior Alert History', finding:'No prior alerts on this customer.', flag:false },
+      ],
+      verdict:'close'
+    }
+  },
+  {
+    id:'T-005', ref:'TXN0001459204', date:'2026-08-05', amount:'328,900.00', currency:'USD',
+    corridor:'SG → AE',
+    originator:{name:'HARBOUR VIEW ELECTRONICS PTE LTD', address:'RAFFLES PLACE, SINGAPORE', country:'SG'},
+    beneficiary:{name:'SILKROUTE TRD COMPANY', address:'AL QUOZ, DUBAI', country:'AE'},
+    intermediary:null,
+    purpose:'PURCHASE ORDER PO-88213 — CONSUMER ELECTRONICS',
+    crm:{ since:'2016', kycRating:'Low', residency:'Singapore', accountType:'Corporate', priorAlerts:0, pepStatus:'N/A' },
+    ownership:{ subject:'beneficiary', entityName:'Silkroute Trd Company', owners:[
+      { name:'Vikram Chandrasekaran', pct:80, watchlistId:null },
+      { name:'Priya Chandrasekaran', pct:20, watchlistId:null },
+    ], note:'No shared directors or beneficial owners with the UAE-registered watchlist entity of a similar name — separate legal persons.' },
+    negativeNews:{ hits:[] },
+    investigation:{
+      checks:[
+        { label:'Entity Registration Check', finding:'Beneficiary is registered in Singapore under a different registration number than the UAE-based watchlist entity.', flag:false },
+        { label:'Trade Documentation Review', finding:'Purchase order and bill-of-lading references are complete and consistent with the stated business.', flag:false },
+        { label:'Transaction Pattern Analysis', finding:'Consistent with 8 prior payments to the same beneficiary over the past 18 months.', flag:false },
+      ],
+      verdict:'close'
+    }
+  },
+  {
+    id:'T-006', ref:'TXN0001459340', date:'2026-08-06', amount:'156,000.00', currency:'USD',
+    corridor:'EG → US',
+    originator:{name:'HASSAN BAKRI TRADING', address:'ATTARIN DISTRICT, ALEXANDRIA', country:'EG'},
+    beneficiary:{name:'SUMMIT AUTO PARTS INC', address:'HOUSTON, TX', country:'US'},
+    intermediary:null,
+    purpose:'AUTO PARTS SHIPMENT — CONTRACT 2291',
+    crm:{ since:'2014', kycRating:'Low', residency:'Alexandria, Egypt', accountType:'Corporate', priorAlerts:0, pepStatus:'N/A' },
+    ownership:{ subject:'originator', entityName:'Hassan Bakri Trading', owners:[
+      { name:'Yusuf Bakri', pct:60, watchlistId:null },
+      { name:'Mona Fahmy', pct:40, watchlistId:null },
+    ], note:'Registered ownership does not include anyone named "Al-Bakri" matching the watchlist individual — no indirect exposure identified.' },
+    negativeNews:{ hits:[] },
+    investigation:{
+      checks:[
+        { label:'Entity/Individual Type Check', finding:'Watchlist record "Hassan Al-Bakri" is an individual; the transacting party is a registered general-trading entity — a type mismatch.', flag:false },
+        { label:'Transaction Pattern Analysis', finding:'Consistent with 6 prior unremarkable payments to this beneficiary.', flag:false },
+        { label:'Prior Alert History', finding:'No prior alerts on this customer.', flag:false },
+      ],
+      verdict:'close'
+    }
+  },
+  {
+    id:'T-007', ref:'TXN0001459412', date:'2026-08-06', amount:'8,450.00', currency:'GBP',
+    corridor:'GB → GB',
+    originator:{name:'JOHN MICHAEL CARTER', address:'BRISTOL, ENGLAND', country:'GB'},
+    beneficiary:{name:'HARRIS & DALE SOLICITORS LLP', address:'LEEDS, ENGLAND', country:'GB'},
+    intermediary:null,
+    purpose:'CONVEYANCING FUNDS — PROPERTY COMPLETION',
+    crm:{ since:'2015', kycRating:'Low', residency:'Bristol, England', accountType:'Retail', priorAlerts:0, pepStatus:'No' },
+    ownership:{ subject:'beneficiary', entityName:'Harris & Dale Solicitors LLP', owners:[
+      { name:'Jonathan Harris', pct:50, watchlistId:null },
+      { name:'Margaret Dale', pct:50, watchlistId:null },
+    ], note:'Established regulated law firm with no watchlist association.' },
+    negativeNews:null,
+    investigation:null
+  },
+  {
+    id:'T-008', ref:'TXN0001459477', date:'2026-08-06', amount:'275,300.00', currency:'CHF',
+    corridor:'DE → CH',
+    originator:{name:'ALPINE FREIGHT LOGISTICS GMBH', address:'STUTTGART, GERMANY', country:'DE'},
+    beneficiary:{name:'MATTERHORN COLD CHAIN AG', address:'ZUG, SWITZERLAND', country:'CH'},
+    intermediary:null,
+    purpose:'FREIGHT SERVICES INVOICE Q3-1187',
+    crm:{ since:'2009', kycRating:'Low', residency:'Stuttgart, Germany', accountType:'Corporate', priorAlerts:0, pepStatus:'N/A' },
+    ownership:{ subject:'beneficiary', entityName:'Matterhorn Cold Chain AG', owners:[
+      { name:'Beat Zimmermann', pct:45, watchlistId:null },
+      { name:'Cold Chain Partners Holding AG', pct:55, watchlistId:null },
+    ], note:'No watchlist association found among registered beneficial owners.' },
+    negativeNews:null,
+    investigation:null
+  },
+  {
+    id:'T-009', ref:'TXN0001459550', date:'2026-08-06', amount:'12,900.00', currency:'USD',
+    corridor:'IN → US',
+    originator:{name:'PRIYA NATARAJAN', address:'CHENNAI, INDIA', country:'IN'},
+    beneficiary:{name:'STATE UNIVERSITY BURSAR OFFICE', address:'COLUMBUS, OH', country:'US'},
+    intermediary:null,
+    purpose:'TUITION FEE PAYMENT — FALL SEMESTER',
+    crm:{ since:'2023', kycRating:'Low', residency:'Chennai, India', accountType:'Retail', priorAlerts:0, pepStatus:'No' },
+    ownership:null,
+    negativeNews:null,
+    investigation:null
+  },
+  {
+    id:'T-010', ref:'TXN0001459618', date:'2026-08-06', amount:'54,120.00', currency:'EUR',
+    corridor:'DE → DE',
+    originator:{name:'THOMAS BERGER', address:'MUNICH, GERMANY', country:'DE'},
+    beneficiary:{name:'GLOBAL TRUST BANK AG', address:'FRANKFURT, GERMANY', country:'DE'},
+    intermediary:null,
+    purpose:'MORTGAGE DEPOSIT TRANSFER',
+    crm:{ since:'2018', kycRating:'Low', residency:'Munich, Germany', accountType:'Retail', priorAlerts:0, pepStatus:'No' },
+    ownership:{ subject:'beneficiary', entityName:'Global Trust Bank AG', owners:[
+      { name:'Publicly listed — free float', pct:100, watchlistId:null },
+    ], note:'Regulated, publicly listed financial institution; no beneficial ownership concentration to assess.' },
+    negativeNews:null,
+    investigation:null
+  },
+  {
+    id:'T-011', ref:'TXN0001459701', date:'2026-08-06', amount:'63,400.00', currency:'USD',
+    corridor:'US → RU',
+    originator:{name:'CASCADE PARTNERS CONSULTING LLC', address:'NEW YORK, NY', country:'US'},
+    beneficiary:{name:'Y. PETROVA', address:'MOSCOW, RUSSIA', country:'RU'},
+    intermediary:null,
+    purpose:'CONSULTING SERVICES SETTLEMENT — INVOICE 2214',
+    crm:{ since:'2017', kycRating:'Low', residency:'New York, US', accountType:'Corporate', priorAlerts:0, pepStatus:'N/A' },
+    ownership:{ subject:'originator', entityName:'Cascade Partners Consulting LLC', owners:[
+      { name:'Daniel Osei', pct:100, watchlistId:null },
+    ], note:'Beneficiary is an individual, not an entity — ownership look-through applies to the originator only, which carries no watchlist association.' },
+    negativeNews:{ hits:[
+      { source:'Regional Business Desk', date:'2024-06', summary:'Coverage associated the individual with a sanctioned petrochemical group\'s informal network.' },
+    ]},
+    investigation:{
+      checks:[
+        { label:'Phonetic Corroboration', finding:'Beneficiary surname "Petrova" resolves to the same phonetic code as the watchlist surname "Petrov" (Soundex P361), despite a text-similarity score of 61.7% that falls just below the standard alert threshold.', flag:true },
+        { label:'Counterparty Verification', finding:'Beneficiary bank confirmed the account holder\'s full first name as "Yevgenia" — an exact match to the watchlist record\'s given name.', flag:true },
+        { label:'Geographic Corroboration', finding:'Beneficiary residency (Moscow, Russia) matches the watchlist record exactly.', flag:true },
+      ],
+      verdict:'escalate'
+    }
+  },
+  {
+    id:'T-012', ref:'TXN0001459812', date:'2026-08-07', amount:'441,000.00', currency:'USD',
+    corridor:'US → AE',
+    originator:{name:'GREENFIELD TRADING PARTNERS LLC', address:'CHICAGO, IL', country:'US'},
+    beneficiary:{name:'AZURE PEAK TRADING DMCC', address:'JUMEIRAH LAKES TOWERS, DUBAI', country:'AE'},
+    intermediary:null,
+    purpose:'SETTLEMENT — INDUSTRIAL COMPONENTS SUPPLY AGREEMENT',
+    crm:{ since:'2013', kycRating:'Low', residency:'Chicago, US', accountType:'Corporate', priorAlerts:0, pepStatus:'N/A' },
+    ownership:{ subject:'beneficiary', entityName:'Azure Peak Trading DMCC', owners:[
+      { name:'Kozlov Maritime Holdings', pct:65, watchlistId:'WL-002' },
+      { name:'Rashid Al-Mansouri', pct:35, watchlistId:null },
+    ], note:'65% beneficial ownership by a listed entity meets the 50% aggregate-ownership threshold — the entity is treated as blocked by extension even though its own name does not appear on any list.' },
+    negativeNews:{ hits:[
+      { source:'Corporate Filings Monitor', date:'2026-05', summary:'A regional filings-tracking service noted Azure Peak Trading DMCC\'s registration shortly after its majority shareholder was added to a sanctions list.' },
+    ]},
+    investigation:{
+      checks:[
+        { label:'Ownership Corroboration', finding:'Corporate registry filing (dated 2026-05) confirms Kozlov Maritime Holdings as a 65% shareholder of Azure Peak Trading DMCC.', flag:true },
+        { label:'Formation Timeline', finding:'Azure Peak Trading DMCC was incorporated 11 weeks after Kozlov Maritime Holdings was designated — consistent with a pattern of shell formation to continue operations under a new name.', flag:true },
+        { label:'Transaction Pattern Analysis', finding:'First payment on this beneficiary relationship; no prior transaction history to benchmark against.', flag:true },
+        { label:'Correspondent Bank Review', finding:'Correspondent institution has no additional flags on file.', flag:false },
+      ],
+      verdict:'escalate'
+    }
+  },
+];
+
+/* runtime state per transaction */
+const STATE = {};
+TRANSACTIONS.forEach(t => STATE[t.id] = { status:'pending', running:false, trace:null, computeHtml:null, cost:0, disposition:null });
+
+let activeId = TRANSACTIONS[0].id;
+
+/* =========================================================
+   RENDER — sidebar
+   ========================================================= */
+function statusLabel(s){
+  return {
+    pending:'Not screened', running:'Screening…', awaiting:'Alert — Awaiting Review',
+    cleared:'Cleared — No Match', escalated:'Escalated', closed:'Closed — False Positive'
+  }[s] || s;
+}
+function dotClass(s){
+  return { pending:'pending', running:'running', awaiting:'review', cleared:'cleared', escalated:'escalated', closed:'cleared' }[s] || 'pending';
+}
+
+function renderSidebar(){
+  const list = document.getElementById('txnList');
+  const labelEl = document.getElementById('sidebarLabel');
+  if (labelEl) labelEl.textContent = `Transactions — ${TRANSACTIONS.length}`;
+  list.innerHTML = TRANSACTIONS.map(t => {
+    const st = STATE[t.id];
+    const active = t.id === activeId ? 'active' : '';
+    return `
+      <div class="txn-row ${active}" onclick="selectTxn('${t.id}')">
+        <div class="txn-dot ${dotClass(st.status)}"></div>
+        <div class="txn-info">
+          <div class="txn-id"><span>${t.id}</span><span class="txn-amt">${t.currency} ${t.amount}</span></div>
+          <div class="txn-parties">${titleCase(t.originator.name)} → ${titleCase(t.beneficiary.name)}</div>
+          <div class="txn-status-chip">${statusLabel(st.status)}</div>
+        </div>
+      </div>`;
+  }).join('');
+  renderStats();
+}
+
+function titleCase(s){
+  return s.toLowerCase().replace(/(^|[\s\-\/])([a-z])/g, (m,p1,p2) => p1 + p2.toUpperCase());
+}
+
+function renderStats(){
+  const vals = Object.values(STATE);
+  const pending = vals.filter(v => v.status === 'pending' || v.status === 'running').length;
+  const openAlerts = vals.filter(v => v.status === 'awaiting').length;
+  const escalated = vals.filter(v => v.status === 'escalated').length;
+  const sessionCost = vals.reduce((sum, v) => sum + (v.cost || 0), 0);
+  document.getElementById('statsBar').innerHTML = `
+    <div class="stat"><div class="n">${TRANSACTIONS.length}</div><div class="l">Total</div></div>
+    <div class="stat n-review"><div class="n">${pending}</div><div class="l">Pending</div></div>
+    <div class="stat n-review"><div class="n">${openAlerts}</div><div class="l">Open Alerts</div></div>
+    <div class="stat n-escalated"><div class="n">${escalated}</div><div class="l">Escalated</div></div>
+    <div class="stat n-cost"><div class="n">${fmtUsd(sessionCost)}</div><div class="l">Session Cost</div></div>
+  `;
+}
+
+/* =========================================================
+   RENDER — main content
+   ========================================================= */
+function selectTxn(id){
+  activeId = id;
+  renderSidebar();
+  renderContent();
+}
+
+const PIPELINE_STEPS = [
+  { num:1, label:'Extraction', type:'agent' },
+  { num:2, label:'CRM Lookup', type:'agent' },
+  { num:3, label:'Watchlist Match', type:'agent' },
+  { num:4, label:'Beneficial Ownership', type:'agent' },
+  { num:5, label:'Risk Scoring', type:'tool' },
+  { num:6, label:'Alert', type:'agent' },
+  { num:7, label:'Negative News', type:'agent' },
+  { num:8, label:'Investigation', type:'agent' },
+];
+
+function renderStepperHtml(stateByStep){
+  return `<div class="stepper">${PIPELINE_STEPS.map(s => {
+    const state = stateByStep[s.num] || 'pending'; // pending | active | done | skipped
+    return `
+      <div class="stepper-item ${state} ${s.type}">
+        <div class="stepper-dot">
+          <div class="stepper-line"></div>
+          ${state === 'done' ? (s.type === 'tool' ? '⚙' : '✓') : String(s.num).padStart(2,'0')}
+        </div>
+        <div class="stepper-label">${s.label}${s.type === 'tool' ? '<br>(tool)' : ''}</div>
+      </div>`;
+  }).join('')}</div>`;
+}
+
+function renderContent(){
+  const t = TRANSACTIONS.find(x => x.id === activeId);
+  const st = STATE[t.id];
+  const c = document.getElementById('content');
+
+  const initialStepState = {};
+  PIPELINE_STEPS.forEach(s => {
+    if (!st.trace) { initialStepState[s.num] = 'pending'; return; }
+    if ((s.num === 7 || s.num === 8) && st.status === 'cleared') { initialStepState[s.num] = 'skipped'; return; }
+    initialStepState[s.num] = 'done';
+  });
+
+  c.innerHTML = `
+    <div class="panel-head">
+      <h2>${t.id} <span style="color:var(--ink-dim); font-weight:400;">· ${t.ref}</span></h2>
+      <div class="meta">${t.date} &nbsp;·&nbsp; ${t.currency} ${t.amount} &nbsp;·&nbsp; ${t.corridor}</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Raw Message — SWIFT MT103</div>
+      <div class="raw-msg">${rawMessageHtml(t)}</div>
+      <div class="run-row">
+        <button class="btn" id="runBtn" onclick="runScreening('${t.id}')" ${st.running ? 'disabled' : ''}>
+          ${st.trace ? 'Re-run Screening Pipeline ▶' : 'Run Screening Pipeline ▶'}
+        </button>
+        <span class="run-note">${st.running ? 'Agents are working…' : (st.trace ? 'Pipeline complete.' : '8 steps will run in sequence.')}</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Agent Pipeline</div>
+      <div id="stepperWrap">${renderStepperHtml(initialStepState)}</div>
+      <div class="trace" id="trace">
+        ${st.trace ? st.trace : '<div class="trace-empty">No screening run yet for this transaction. Click “Run Screening Pipeline” to start the agents.</div>'}
+      </div>
+      ${st.computeHtml ? `<div class="cost-line" id="costLine" style="margin-top:16px; padding-top:14px; border-top:1px solid var(--border-soft);">${st.computeHtml}</div>` : `<div class="cost-line" id="costLine" style="margin-top:16px; padding-top:14px; border-top:1px solid var(--border-soft); display:none;"></div>`}
+    </div>
+  `;
+}
+
+const COUNTRY_BIC = {
+  RU:'SBERRUMMXXX', GB:'BARCGB22XXX', CY:'BOCYCY2NXXX', AE:'EBILAEADXXX',
+  SD:'BAKHSDKHXXX', IT:'UNCRITMMXXX', AU:'CTBAAU2SXXX', SG:'DBSSSGSGXXX',
+  EG:'NBEGEGCXXXX', US:'CHASUS33XXX', DE:'DEUTDEFFXXX', IN:'HDFCINBBXXX',
+};
+function bicFor(country){ return COUNTRY_BIC[country] || 'GENOXXYYZZZ'; }
+
+function txnTypeCode(purpose){
+  const p = purpose.toUpperCase();
+  if (p.includes('EQUIPMENT')) return 'CORT';
+  if (p.includes('CHARTER') || p.includes('VESSEL')) return 'FREX';
+  if (p.includes('FREIGHT') || p.includes('SHIPMENT') || p.includes('PURCHASE ORDER') || p.includes('AUTO PARTS')) return 'TRAD';
+  if (p.includes('TUITION')) return 'STDY';
+  if (p.includes('MORTGAGE') || p.includes('CONVEYANCING') || p.includes('PROPERTY')) return 'PPTY';
+  if (p.includes('INHERITANCE') || p.includes('ESTATE')) return 'INHR';
+  return 'GDSV';
+}
+
+function rawMessageHtml(t){
+  const lines = [];
+  const senderBic = bicFor(t.originator.country);
+  const receiverBic = bicFor(t.beneficiary.country);
+  lines.push(`<span class="tag">{1:F01${senderBic.slice(0,8)}0000000000}{2:I103${receiverBic.slice(0,8)}XN}{3:{108:${t.ref.slice(-8)}}}</span>`);
+  lines.push(`<span class="tag">:20:</span><span class="val">${t.ref}</span>`);
+  lines.push(`<span class="tag">:23B:</span><span class="val">CRED</span>`);
+  lines.push(`<span class="tag">:26T:</span><span class="val">${txnTypeCode(t.purpose)}</span>`);
+  lines.push(`<span class="tag">:32A:</span><span class="val">${t.date.slice(2).replace(/-/g,'')}${t.currency} ${t.amount.replace(/,/g,'')}</span>`);
+  lines.push(`<span class="tag">:33B:</span><span class="val">${t.currency}${t.amount.replace(/,/g,'')}</span>`);
+  lines.push(`<span class="tag">:50K:</span><span class="val">/ORIGINATOR ACCT\n${t.originator.name}\n${t.originator.address}</span>`);
+  lines.push(`<span class="tag">:52A:</span><span class="val">${senderBic} &nbsp;(ordering institution)</span>`);
+  if (t.intermediary) lines.push(`<span class="tag">:56A:</span><span class="val">${t.intermediary.name} (${t.intermediary.country})</span>`);
+  lines.push(`<span class="tag">:57A:</span><span class="val">${receiverBic} &nbsp;(account with institution)</span>`);
+  lines.push(`<span class="tag">:59:</span><span class="val">/BENEFICIARY ACCT\n${t.beneficiary.name}\n${t.beneficiary.address}</span>`);
+  lines.push(`<span class="tag">:70:</span><span class="val">${t.purpose}</span>`);
+  lines.push(`<span class="tag">:71A:</span><span class="val">SHA</span>`);
+  lines.push(`<span class="tag">:77B:</span><span class="val">/ORDERRES/${t.originator.country}//BENEFRES/${t.beneficiary.country}</span>`);
+  return lines.join('\n');
+}
+
+/* =========================================================
+   MATCH LOOKUP
+   ========================================================= */
+function bestCandidatesFor(name, minScore){
+  const results = [];
+  WATCHLIST.forEach(w => {
+    const names = [w.name, ...w.aliases];
+    let best = 0;
+    names.forEach(n => { const s = combinedScore(name, n); if (s > best) best = s; });
+    if (best >= minScore) {
+      const phon = names.some(n => phoneticMatch(name, n));
+      results.push({ entry: w, score: best, phonetic: phon });
+    }
+  });
+  results.sort((a,b) => b.score - a.score);
+  return results;
+}
+
+/* =========================================================
+   PIPELINE ORCHESTRATION
+   ========================================================= */
+function delay(ms){ return new Promise(r => setTimeout(r, ms)); }
+function nowTime(){
+  const d = new Date();
+  return d.toTimeString().slice(0,8) + '.' + String(d.getMilliseconds()).padStart(3,'0').slice(0,1);
+}
+
+async function runScreening(id){
+  const t = TRANSACTIONS.find(x => x.id === id);
+  const st = STATE[id];
+  st.running = true;
+  st.status = 'running';
+  st.trace = '';
+  st.computeHtml = null;
+  renderSidebar();
+  renderContent();
+
+  const traceEl = document.getElementById('trace');
+  const stepperWrap = document.getElementById('stepperWrap');
+  traceEl.innerHTML = '';
+
+  const stepState = {}; // num -> pending|active|done|skipped
+  PIPELINE_STEPS.forEach(s => stepState[s.num] = 'pending');
+  function paintStepper(){ if (stepperWrap) stepperWrap.innerHTML = renderStepperHtml(stepState); }
+  paintStepper();
+
+  const ledger = []; // { in, out, cost }
+
+  async function addStep(num, name, type, descHtml, bodyHtml, stepDelay){
+    stepState[num] = 'active';
+    paintStepper();
+    await delay(stepDelay);
+
+    const tok = stepTokens(t.id, num);
+    const cost = costFor(tok.in, tok.out);
+    ledger.push({ in: tok.in, out: tok.out, cost });
+
+    const badge = type === 'tool'
+      ? '<span class="step-type-badge tool">Tool Call</span>'
+      : '<span class="step-type-badge agent">Agent</span>';
+
+    const el = document.createElement('div');
+    el.className = 'step done' + (type === 'tool' ? ' tool' : '');
+    el.innerHTML = `
+      <div class="step-num">${type === 'tool' ? '⚙' : String(num).padStart(2,'0')}</div>
+      <div class="step-body">
+        <div class="step-head"><span class="step-name">${name}</span>${badge}<span class="step-time">${nowTime()}</span></div>
+        <div class="step-desc">${descHtml}</div>
+        ${bodyHtml || ''}
+      </div>`;
+    traceEl.appendChild(el);
+    traceEl.scrollIntoView({behavior:'smooth', block:'nearest'});
+
+    stepState[num] = 'done';
+    paintStepper();
+  }
+
+  // STEP 1 — Extraction
+  const parties = [
+    { role:'Originator', name: t.originator.name, country: t.originator.country },
+    { role:'Beneficiary', name: t.beneficiary.name, country: t.beneficiary.country },
+  ];
+  if (t.intermediary) parties.push({ role:'Intermediary Bank', name: t.intermediary.name, country: t.intermediary.country });
+
+  const chipsHtml = `<div class="chips">${parties.map(p => `<span class="chip"><span class="role">${p.role}</span>${titleCase(p.name)} · ${p.country}</span>`).join('')}</div>`;
+  await addStep(1, 'Extraction Agent', 'agent', 'Parsed the unstructured SWIFT narrative into structured fields.', chipsHtml, 650);
+
+  // STEP 2 — CRM Lookup
+  const crm = t.crm;
+  const crmFields = [
+    ['Customer Since', crm.since],
+    ['KYC Risk Rating', crm.kycRating],
+    ['Residency', crm.residency],
+    ['Account Type', crm.accountType],
+    ['Prior Alerts (12mo)', String(crm.priorAlerts)],
+    ['PEP Status', crm.pepStatus],
+  ];
+  if (crm.dob) crmFields.push(['Date of Birth', crm.dob]);
+  const crmHtml = `
+    <div class="crm-grid">
+      ${crmFields.map(([k,v]) => `<div class="crm-field"><div class="crm-key">${k}</div><div class="crm-val">${v}</div></div>`).join('')}
+    </div>
+    <div class="crm-source">Sources: Core Banking · KYC Vault · Case Management</div>`;
+  await addStep(2, 'CRM Lookup Agent', 'agent', `Retrieved the account holder's profile (${titleCase(t.originator.name)}) from internal systems.`, crmHtml, 800);
+
+  // STEP 3 — Watchlist search
+  const candidatesByParty = parties.map(p => ({ party: p, candidates: bestCandidatesFor(p.name, 30) }));
+  const anyCandidates = candidatesByParty.some(c => c.candidates.length);
+  let searchBody = '';
+  if (anyCandidates){
+    searchBody = candidatesByParty.filter(c => c.candidates.length).map(c => {
+      const top = c.candidates[0];
+      const listPills = top.entry.lists.map(l => `<span class="list-pill">${l}</span>`).join('');
+      const phoneticPill = top.phonetic
+        ? `<div class="phonetic-pill">🔊 Phonetic match — ${primaryPhoneticKey(c.party.name)} = ${primaryPhoneticKey(top.entry.name)}</div>`
+        : '';
+      return `<div class="candidate">
+        <div class="cand-top">
+          <span class="cand-names"><span class="role" style="color:var(--ink-dim); text-transform:uppercase; font-size:9.5px; margin-right:6px;">${c.party.role}</span><b>${titleCase(c.party.name)}</b><span class="cand-arrow">→</span>${top.entry.name} <span style="color:var(--ink-dim);">(${top.entry.id}, ${top.entry.type})</span></span>
+          <span style="color:var(--ink-dim);">${top.score.toFixed(1)}%</span>
+        </div>
+        <div class="score-track"><div class="score-fill tier-${tierOf(top.score)}" style="width:${top.score}%"></div></div>
+        <div class="list-pills">${listPills}</div>
+        ${phoneticPill}
+      </div>`;
+    }).join('');
+  } else {
+    searchBody = `<div class="run-note">No watchlist candidates found above the 30% floor for any party.</div>`;
+  }
+  await addStep(3, 'Watchlist Match Agent', 'agent', `Searched the sanctions &amp; PEP watchlist index — names, known aliases, cross-referenced list membership, and phonetic (Soundex) codes — using a multi-factor text-similarity model.`, searchBody, 1300);
+
+  // STEP 4 — Beneficial Ownership look-through
+  const ownerSubject = ownershipSubjectFor(t);
+  const ownership = t.ownership;
+  let ownerBody = '';
+  let ownerDesc = '';
+  if (!ownerSubject || !ownership){
+    ownerDesc = 'No corporate party identified on this transaction — beneficial ownership look-through does not apply.';
+    ownerBody = `<div class="run-note">Both parties are individuals; no cap table to analyze.</div>`;
+  } else {
+    const flaggedPct = aggregateSanctionedPct(ownership);
+    const triggered = flaggedPct >= 50;
+    ownerDesc = `Retrieved the corporate registry ownership structure for ${ownerSubject.name} (${ownerSubject.role}) and checked each beneficial owner against the watchlist index.`;
+    const ownerRows = ownership.owners.map(o => {
+      const isFlagged = o.watchlistId && WATCHLIST.some(w => w.id === o.watchlistId);
+      const wlEntry = isFlagged ? WATCHLIST.find(w => w.id === o.watchlistId) : null;
+      return `
+        <div class="owner-row ${isFlagged ? 'flagged' : ''}">
+          <div class="owner-bar-wrap"><span class="owner-pct">${o.pct}%</span></div>
+          <div class="owner-info">
+            <div class="owner-name">${o.name}${wlEntry ? `<span class="wl-tag">${wlEntry.id} · Listed</span>` : ''}</div>
+          </div>
+        </div>`;
+    }).join('');
+    ownerBody = `
+      <div class="owner-subject">Beneficial ownership of <b>${ownership.entityName}</b> (${ownerSubject.role})</div>
+      ${ownerRows}
+      <div class="owner-note">${ownership.note}</div>
+      ${triggered ? `<div class="ownership-alert-banner">⚠ ${flaggedPct}% aggregate ownership by a listed party meets the 50% rule threshold — treated as blocked by extension.</div>` : ''}
+    `;
+  }
+  await addStep(4, 'Beneficial Ownership Agent', 'agent', ownerDesc, ownerBody, 1100);
+
+  // STEP 5 — Risk Scoring (deterministic tool call, no LLM reasoning needed)
+  const flatCandidates = candidatesByParty.filter(c => c.candidates.length).map(c => ({ ...c.candidates[0], party: c.party }));
+  flatCandidates.sort((a,b) => b.score - a.score);
+  const topOverall = flatCandidates[0] || null;
+  const nameTier = finalTierFor(topOverall);
+  const finalTier = combinedTierFor(topOverall, ownership);
+  const wasPromoted = topOverall && tierOf(topOverall.score) === 'low' && nameTier === 'phonetic' && finalTier === 'phonetic';
+  const wasOwnershipTriggered = finalTier === 'ownership';
+
+  let scoringBody = '';
+  if (wasOwnershipTriggered){
+    scoringBody = `
+      <div class="candidate">
+        <div class="cand-detail" style="margin-top:0;">Classification driven by beneficial ownership, not name similarity</div>
+        <div class="cand-top" style="margin-top:6px;">
+          <span class="cand-names"><b>${ownership.entityName}</b><span class="cand-arrow">→</span>${aggregateSanctionedPct(ownership)}% owned by ${sanctionedOwners(ownership).map(o=>o.name).join(', ')}</span>
+          <span class="verdict-badge ownership">ownership · ${aggregateSanctionedPct(ownership)}%</span>
+        </div>
+        <div class="cand-detail">Best independent name-similarity score for this transaction was only ${topOverall ? topOverall.score.toFixed(1) + '%' : 'below the 30% floor'} — the ownership look-through is the sole reason this transaction was not auto-cleared.</div>
+      </div>`;
+  } else if (topOverall){
+    scoringBody = `
+      <div class="candidate">
+        <div class="cand-detail" style="margin-top:0;">Highest-confidence match across all extracted parties</div>
+        <div class="cand-top" style="margin-top:6px;">
+          <span class="cand-names"><b>${titleCase(topOverall.party.name)}</b><span class="cand-arrow">→</span>${topOverall.entry.name}</span>
+          <span class="verdict-badge ${finalTier}">${finalTier} · ${topOverall.score.toFixed(1)}%</span>
+        </div>
+        <div class="cand-detail">Lists: ${topOverall.entry.lists.join(', ')} &nbsp;·&nbsp; Type: ${topOverall.entry.type} &nbsp;·&nbsp; Country: ${topOverall.entry.country}${topOverall.entry.dob ? ' · DOB (listed): ' + topOverall.entry.dob : ''}</div>
+        ${wasPromoted ? `<div class="cand-detail" style="margin-top:6px; color:var(--blue);">Text-similarity score falls below the 65% threshold, but the phonetic code still matches — classified as a phonetic-match case rather than auto-discounted.</div>` : ''}
+      </div>`;
+  } else {
+    scoringBody = `<div class="run-note">No candidate scored high enough to formalize, and no beneficial-ownership exposure was found.</div>`;
+  }
+  await addStep(5, 'Risk Scoring', 'tool', 'Deterministic threshold lookup — High ≥ 85%, Medium 65–84.9%, Phonetic-only match below 65% with a corroborating Soundex code, Ownership when a listed party holds ≥ 50%, Low otherwise. No model inference required.', scoringBody, 500);
+
+  // STEP 6 — Alert generation
+  let alertVerdict, alertBody, finalStatus;
+  if (finalTier === 'low'){
+    alertVerdict = 'No alert generated';
+    alertBody = `<span class="verdict-badge low">Auto-discounted</span> <span class="run-note" style="margin-left:8px;">Below the review threshold on text similarity, phonetic code, and beneficial ownership — screening cleared automatically, no analyst review required.</span>`;
+    finalStatus = 'cleared';
+  } else {
+    const labels = { high:'Alert · High Priority', medium:'Alert · Medium Priority', phonetic:'Alert · Phonetic Review', ownership:'Alert · Beneficial Ownership' };
+    const verdictText = { high:'High-priority alert opened', medium:'Alert opened for review', phonetic:'Alert opened — phonetic match on low text similarity', ownership:'Alert opened — beneficial ownership exposure identified' };
+    alertVerdict = verdictText[finalTier];
+    alertBody = `<span class="verdict-badge ${finalTier}">${labels[finalTier]}</span> <span class="run-note" style="margin-left:8px;">Routed to Negative News and Investigation agents for disposition.</span>`;
+    finalStatus = 'open';
+  }
+  await addStep(6, 'Alert Agent', 'agent', alertVerdict + '.', `<div style="margin-top:6px;">${alertBody}</div>`, 750);
+
+  // STEP 7 — Negative News (only if alert opened)
+  let newsHits = [];
+  if (finalStatus === 'open'){
+    const news = t.negativeNews || { hits: [] };
+    newsHits = news.hits;
+    const sourcesLine = `<div class="news-sources">Sources checked: Global newswire archive · OFAC recent actions bulletin · Court records aggregator · Corporate filings monitor</div>`;
+    const newsBody = newsHits.length
+      ? sourcesLine + newsHits.map(h => `
+          <div class="news-hit">
+            <div class="news-hit-meta">${h.source} · ${h.date}</div>
+            <div class="news-hit-summary">${h.summary}</div>
+          </div>`).join('')
+      : sourcesLine + `<div class="run-note">No adverse media identified in the past 24 months.</div>`;
+    await addStep(7, 'Negative News Agent', 'agent', `Ran an external adverse-media search on the flagged part${ownerSubject && wasOwnershipTriggered ? 'y (entity)' : 'ies'}.`, newsBody, 1000);
+  } else {
+    stepState[7] = 'skipped';
+    stepState[8] = 'skipped';
+    paintStepper();
+  }
+
+  // STEP 8 — Investigation (only if alert opened) — ends in a recommendation, not a final decision
+  if (finalStatus === 'open'){
+    const inv = t.investigation;
+    const checkListHtml = `<div class="check-list">${inv.checks.map(chk => `
+      <div class="check-item">
+        <div class="check-icon ${chk.flag ? 'flag' : 'clear'}">${chk.flag ? '!' : '✓'}</div>
+        <div class="check-text"><b>${chk.label}.</b> ${chk.finding}</div>
+      </div>`).join('')}</div>`;
+
+    const recTier = inv.verdict === 'escalate' ? 'high' : 'low';
+    const recLabel = inv.verdict === 'escalate' ? 'Escalate' : 'Close — False Positive';
+    const primaryLabel = inv.verdict === 'escalate' ? 'Confirm &amp; Escalate to Compliance' : 'Confirm &amp; Close Alert';
+    const overrideAction = inv.verdict === 'escalate' ? 'close' : 'escalate';
+    const overrideLabel = inv.verdict === 'escalate' ? 'Override — Close Instead' : 'Override — Escalate Instead';
+
+    const recommendHtml = `
+      <div class="recommend-panel" id="recommend-${t.id}">
+        <div class="recommend-label">Agent Recommendation — Awaiting Analyst Confirmation</div>
+        <div class="recommend-action">
+          <span class="verdict-badge ${recTier}">${recLabel}</span>
+        </div>
+        <div class="recommend-buttons">
+          <button class="btn" onclick="confirmDisposition('${t.id}','${inv.verdict}')">${primaryLabel}</button>
+          <button class="btn ghost" onclick="confirmDisposition('${t.id}','${overrideAction}')">${overrideLabel}</button>
+        </div>
+      </div>`;
+
+    const newsRefLine = newsHits.length
+      ? `, incorporating ${newsHits.length} negative news result${newsHits.length > 1 ? 's' : ''} from Step 7`
+      : ', incorporating a clear negative news result from Step 7';
+    await addStep(8, 'Investigation Agent', 'agent', `Ran ${inv.checks.length} corroboration checks against internal and external data${newsRefLine} before preparing a recommendation.`, checkListHtml + recommendHtml, 1600);
+    st.status = 'awaiting';
+  } else {
+    st.status = 'cleared';
+  }
+
+  // Cost summary — single line
+  const totalIn = ledger.reduce((s, r) => s + r.in, 0);
+  const totalOut = ledger.reduce((s, r) => s + r.out, 0);
+  const totalCost = ledger.reduce((s, r) => s + r.cost, 0);
+  const costHtml = `${MODEL_NAME} <span class="sep">·</span> ${(totalIn + totalOut).toLocaleString()} tokens <span class="sep">·</span> approx. <b>${fmtUsd(totalCost)}</b>`;
+
+  st.cost = totalCost;
+  st.computeHtml = costHtml;
+  const costLineEl = document.getElementById('costLine');
+  if (costLineEl){ costLineEl.innerHTML = costHtml; costLineEl.style.display = ''; }
+
+  st.running = false;
+  st.trace = traceEl.innerHTML;
+  renderSidebar();
+  const btn = document.getElementById('runBtn');
+  if (btn){ btn.disabled = false; btn.textContent = 'Re-run Screening Pipeline ▶'; }
+  const noteEl = document.querySelector('.run-note');
+  if (noteEl) noteEl.textContent = finalStatus === 'open' ? 'Pipeline complete — awaiting analyst confirmation.' : 'Pipeline complete.';
+}
+
+function confirmDisposition(txnId, action){
+  const st = STATE[txnId];
+  st.disposition = action;
+  st.status = action === 'escalate' ? 'escalated' : 'closed';
+
+  const panel = document.getElementById('recommend-' + txnId);
+  if (panel){
+    panel.innerHTML = `
+      <div class="recommend-label">Disposition</div>
+      <div class="recommend-confirmed">
+        <span class="tick ${action}">${action === 'escalate' ? '●' : '✓'}</span>
+        <span>${action === 'escalate' ? 'Escalated to compliance' : 'Alert closed — false positive'} — confirmed by analyst at ${nowTime()}</span>
+      </div>`;
+  }
+
+  const traceEl = document.getElementById('trace');
+  if (traceEl) st.trace = traceEl.innerHTML;
+
+  renderSidebar();
+}
+
+/* boot */
+renderSidebar();
+renderContent();
+</script>
+</body>
+</html>
